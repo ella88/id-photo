@@ -112,26 +112,87 @@ function applyStudioAdjustments(ctx, width, height, adjustments) {
 }
 
 /**
- * Render the single cropped & adjusted ID photo onto a new canvas at exact target pixel dimensions.
+ * Apply brightness/contrast while keeping alpha untouched (for transparent foreground cutouts).
  */
-export function renderSinglePhotoCanvas(img, crop, adjustments, targetWidthPx, targetHeightPx) {
+function applyToneAdjustments(ctx, width, height, adjustments) {
+  const { brightness = 0, contrast = 0 } = adjustments;
+  if (brightness === 0 && contrast === 0) return;
+
+  const imgData = ctx.getImageData(0, 0, width, height);
+  const d = imgData.data;
+  const brightOffset = brightness * 2.1;
+  const contrastFactor = Math.pow((100 + contrast) / 100, 1.45);
+
+  for (let i = 0; i < d.length; i += 4) {
+    if (d[i + 3] === 0) continue;
+    d[i] = clampByte((d[i] - 128) * contrastFactor + 128 + brightOffset);
+    d[i + 1] = clampByte((d[i + 1] - 128) * contrastFactor + 128 + brightOffset);
+    d[i + 2] = clampByte((d[i + 2] - 128) * contrastFactor + 128 + brightOffset);
+  }
+  ctx.putImageData(imgData, 0, 0);
+}
+
+/**
+ * Render the single cropped & adjusted ID photo onto a new canvas at exact target pixel dimensions.
+ * When `bgConfig.studioBgColor` and `bgConfig.foregroundCutout` are provided, composites the
+ * segmented subject cleanly onto the exact solid studio backdrop color (White, Blue, or Gray).
+ */
+export function renderSinglePhotoCanvas(
+  img,
+  crop,
+  adjustments,
+  targetWidthPx,
+  targetHeightPx,
+  bgConfig = null,
+) {
   const canvas = document.createElement('canvas');
   canvas.width = Math.max(1, Math.round(targetWidthPx));
   canvas.height = Math.max(1, Math.round(targetHeightPx));
   const ctx = canvas.getContext('2d', { willReadFrequently: true });
 
-  // Fill white base (clean passport backdrop if user intentionally zooms out past image edge)
+  const useStudioBg = Boolean(bgConfig && bgConfig.studioBgColor && bgConfig.foregroundCutout);
+  const src = useStudioBg ? bgConfig.foregroundCutout : img;
+  const srcW = src.naturalWidth || src.width;
+  const srcH = src.naturalHeight || src.height;
+
+  const baseScale = Math.max(canvas.width / srcW, canvas.height / srcH);
+  const scale = baseScale * crop.zoom;
+  const drawCenterX = canvas.width / 2 + crop.offsetX * canvas.width;
+  const drawCenterY = canvas.height / 2 + crop.offsetY * canvas.height;
+  const drawnW = srcW * scale;
+  const drawnH = srcH * scale;
+
+  if (useStudioBg) {
+    // Render subject on transparent layer first so brightness/contrast never tint the studio backdrop
+    const subjectCanvas = document.createElement('canvas');
+    subjectCanvas.width = canvas.width;
+    subjectCanvas.height = canvas.height;
+    const sCtx = subjectCanvas.getContext('2d', { willReadFrequently: true });
+    sCtx.imageSmoothingEnabled = true;
+    sCtx.imageSmoothingQuality = 'high';
+
+    sCtx.save();
+    sCtx.translate(drawCenterX, drawCenterY);
+    if (crop.rotation) sCtx.rotate((crop.rotation * Math.PI) / 180);
+    if (crop.flipX) sCtx.scale(-1, 1);
+    sCtx.drawImage(src, -drawnW / 2, -drawnH / 2, drawnW, drawnH);
+    sCtx.restore();
+
+    applyToneAdjustments(sCtx, canvas.width, canvas.height, adjustments);
+
+    // Composite cleanly over exact uniform studio backdrop color
+    ctx.fillStyle = bgConfig.studioBgColor;
+    ctx.fillRect(0, 0, canvas.width, canvas.height);
+    ctx.drawImage(subjectCanvas, 0, 0);
+    return canvas;
+  }
+
+  // Original background mode
   ctx.fillStyle = '#FFFFFF';
   ctx.fillRect(0, 0, canvas.width, canvas.height);
 
   ctx.imageSmoothingEnabled = true;
   ctx.imageSmoothingQuality = 'high';
-
-  const baseScale = Math.max(canvas.width / img.naturalWidth, canvas.height / img.naturalHeight);
-  const scale = baseScale * crop.zoom;
-
-  const drawCenterX = canvas.width / 2 + crop.offsetX * canvas.width;
-  const drawCenterY = canvas.height / 2 + crop.offsetY * canvas.height;
 
   ctx.save();
   ctx.translate(drawCenterX, drawCenterY);
@@ -141,8 +202,6 @@ export function renderSinglePhotoCanvas(img, crop, adjustments, targetWidthPx, t
   if (crop.flipX) {
     ctx.scale(-1, 1);
   }
-  const drawnW = img.naturalWidth * scale;
-  const drawnH = img.naturalHeight * scale;
   ctx.drawImage(img, -drawnW / 2, -drawnH / 2, drawnW, drawnH);
   ctx.restore();
 
@@ -244,7 +303,15 @@ function drawCutGuides(ctx, layout, guideStyle, sheetBg) {
  * Render the complete printable photo sheet (e.g., 4x6 in @ 300 DPI = 1800x1200 px)
  * tiled with the maximum number of photos.
  */
-export function renderPrintSheetCanvas(img, crop, adjustments, layout, sheetOptions, scalePreview = 1) {
+export function renderPrintSheetCanvas(
+  img,
+  crop,
+  adjustments,
+  layout,
+  sheetOptions,
+  scalePreview = 1,
+  bgConfig = null,
+) {
   const effectiveScale = clampScale(scalePreview);
   const sheetW = Math.max(1, Math.round(layout.sheetWidthPx * effectiveScale));
   const sheetH = Math.max(1, Math.round(layout.sheetHeightPx * effectiveScale));
@@ -291,6 +358,7 @@ export function renderPrintSheetCanvas(img, crop, adjustments, layout, sheetOpti
       adjustments,
       scaledLayout.photoWidthPx,
       scaledLayout.photoHeightPx,
+      bgConfig,
     );
 
     ctx.imageSmoothingEnabled = true;

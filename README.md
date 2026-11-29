@@ -4,8 +4,9 @@ A privacy-first, client-side web app that converts any uploaded portrait into a 
 
 ## Features
 
-- **100% Local & Private**: All face/portrait framing, image editing, and sheet generation run directly in your browser. Photos are never uploaded to any server.
-- **Smart Auto-Framing & Biometric Guide**: Automatically centers and frames uploaded portraits to match official head-height and eye-line proportions, with interactive pan, zoom, straighten, flip, and white-background brightening.
+- **100% Local & Private**: All face/portrait framing, AI background replacement, image editing, and sheet generation run directly in your browser. Photos are never uploaded to any server.
+- **One-Click Studio Backgrounds**: Instantly switch any portrait to **Pure White** (`#FFFFFF`), **Studio Blue** (`#2E7AC0`), or **Studio Light Gray** (`#DDE2E8`) using client-side MediaPipe Selfie Segmentation + edge-aware guided filtering.
+- **Smart Auto-Framing & Biometric Guide**: Automatically centers and frames uploaded portraits to match official head-height and eye-line proportions, with interactive pan, zoom, straighten, flip, and lighting adjustments.
 - **Maximum-Fit Print Sheet Tiling**: Automatically optimizes paper and tile orientation to pack the maximum number of photos onto standard print paper:
   - **US Visa / Passport (2×2 in)** on 4×6 in → **6 photos** (`1800 × 1200 px` @ 300 DPI)
   - **Schengen / EU / UK (35×45 mm)** on 4×6 in → **8 photos**

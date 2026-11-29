@@ -14,6 +14,10 @@ import {
   renderPrintSheetCanvas,
   exportCanvasWithDpi,
 } from './imageProcessing.js';
+import {
+  STUDIO_BACKGROUNDS,
+  extractForegroundCutout,
+} from './backgroundRemover.js';
 
 // =========================================================================
 // Application State
@@ -21,6 +25,9 @@ import {
 const state = {
   image: null,
   imageName: '',
+  studioBg: 'original', // 'original' | 'white' | 'blue' | 'gray'
+  foregroundCutout: null, // cached RGBA canvas per uploaded portrait
+  bgProcessing: false,
   displayUnit: 'in', // 'in' | 'mm'
   presetId: 'us-visa',
   customWidth: 2,
@@ -68,6 +75,9 @@ const el = {
   biometricOverlay: document.getElementById('biometric-overlay'),
   autoFrameStatus: document.getElementById('auto-frame-status'),
   toggleGuideBtn: document.getElementById('toggle-guide-btn'),
+
+  studioBgControl: document.getElementById('studio-bg-control'),
+  bgProcessingStatus: document.getElementById('bg-processing-status'),
 
   zoomSlider: document.getElementById('zoom-slider'),
   zoomValue: document.getElementById('zoom-value'),
@@ -301,6 +311,15 @@ function renderBiometricOverlay(photo) {
 // =========================================================================
 // Render Cropper Preview Canvas
 // =========================================================================
+function getActiveBgConfig() {
+  const preset = STUDIO_BACKGROUNDS[state.studioBg];
+  if (!preset || !preset.color || !state.foregroundCutout) return null;
+  return {
+    studioBgColor: preset.color,
+    foregroundCutout: state.foregroundCutout,
+  };
+}
+
 function renderCropperPreview() {
   const photo = getActivePhotoSpec();
   const aspect = photo.widthIn / photo.heightIn;
@@ -330,6 +349,7 @@ function renderCropperPreview() {
     state.adjustments,
     renderW,
     renderH,
+    getActiveBgConfig(),
   );
 
   el.cropCanvas.width = renderW;
@@ -494,6 +514,7 @@ function renderSheetPreview() {
     layout,
     { cutGuides: state.cutGuides, sheetBg: state.sheetBg },
     previewScale,
+    getActiveBgConfig(),
   );
 
   el.sheetPreviewCanvas.width = sheetCanvas.width;
@@ -514,6 +535,13 @@ function syncUI() {
   // Unit segmented buttons
   el.unitInBtn.classList.toggle('active', state.displayUnit === 'in');
   el.unitMmBtn.classList.toggle('active', state.displayUnit === 'mm');
+
+  // Studio background swatch states
+  el.studioBgControl.querySelectorAll('.bg-swatch-btn').forEach((btn) => {
+    btn.classList.toggle('active', btn.dataset.studioBg === state.studioBg);
+    btn.disabled = state.bgProcessing;
+  });
+  el.bgProcessingStatus.classList.toggle('hidden', !state.bgProcessing);
 
   // Preset highlights & compliance text
   el.quickPresets.querySelectorAll('.preset-chip').forEach((btn) => {
@@ -666,6 +694,9 @@ async function loadPortraitImage(src, name = 'portrait', revokeOnLoad = false) {
       if (revokeOnLoad) URL.revokeObjectURL(src);
       state.image = img;
       state.imageName = name;
+      state.studioBg = 'original';
+      state.foregroundCutout = null;
+      state.bgProcessing = false;
       state.adjustments = { brightness: 0, contrast: 0, bgWhiten: 0 };
 
       await runAutoFrame(true);
@@ -678,6 +709,43 @@ async function loadPortraitImage(src, name = 'portrait', revokeOnLoad = false) {
     };
     img.src = src;
   });
+}
+
+async function applyStudioBackground(bgId) {
+  if (!state.image || state.bgProcessing) return;
+  if (!(bgId in STUDIO_BACKGROUNDS)) return;
+
+  if (bgId === 'original') {
+    state.studioBg = 'original';
+    updateAll();
+    return;
+  }
+
+  // Extract and cache foreground cutout once per uploaded portrait
+  if (!state.foregroundCutout) {
+    state.bgProcessing = true;
+    syncUI();
+    try {
+      const targetImage = state.image;
+      const result = await extractForegroundCutout(targetImage);
+      // Guard against user replacing portrait mid-segmentation
+      if (state.image !== targetImage) return;
+      state.foregroundCutout = result.canvas;
+    } catch (err) {
+      console.error(err);
+      showToast('Could not remove background on this photo. Please try another portrait.');
+      state.bgProcessing = false;
+      syncUI();
+      return;
+    } finally {
+      state.bgProcessing = false;
+    }
+  }
+
+  state.studioBg = bgId;
+  updateAll();
+  const label = STUDIO_BACKGROUNDS[bgId].label;
+  showToast(`Studio ${label} background applied!`);
 }
 
 async function runAutoFrame(silent = false) {
@@ -818,6 +886,7 @@ async function exportSheet(format = 'jpeg') {
       layout,
       { cutGuides: state.cutGuides, sheetBg: state.sheetBg },
       1,
+      getActiveBgConfig(),
     );
     const blob = await exportCanvasWithDpi(fullCanvas, format, layout.dpi, 0.96);
     const ext = format === 'png' ? 'png' : 'jpg';
@@ -848,6 +917,7 @@ async function exportSingleDigital() {
       state.adjustments,
       photo.digitalWidthPx,
       photo.digitalHeightPx,
+      getActiveBgConfig(),
     );
     const blob = await exportCanvasWithDpi(canvas, 'jpeg', 300, 0.96);
     const presetSlug = sanitizeFilename(photo.name);
@@ -874,6 +944,7 @@ async function printDirect() {
     layout,
     { cutGuides: state.cutGuides, sheetBg: state.sheetBg },
     1,
+    getActiveBgConfig(),
   );
   const dataUrl = fullCanvas.toDataURL('image/jpeg', 0.96);
 
@@ -984,6 +1055,14 @@ function bindEvents() {
   el.toggleGuideBtn.addEventListener('click', () => {
     state.showGuide = !state.showGuide;
     updateAll();
+  });
+
+  // One-click Studio Background replacement (Original / White / Blue / Gray)
+  el.studioBgControl.addEventListener('click', (e) => {
+    const btn = e.target.closest('.bg-swatch-btn');
+    if (btn) {
+      applyStudioBackground(btn.dataset.studioBg);
+    }
   });
 
   // Framing sliders

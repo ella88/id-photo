@@ -770,18 +770,83 @@ async function runAutoFrame(silent = false) {
   }
 }
 
-function handleFile(file) {
+const HEIC_BRANDS = new Set([
+  'heic',
+  'heix',
+  'hevc',
+  'hevx',
+  'heim',
+  'heis',
+  'hevm',
+  'hevs',
+  'mif1',
+  'msf1',
+]);
+
+async function detectHeicFile(file) {
+  const name = file.name || '';
+  const type = (file.type || '').toLowerCase();
+  if (/\.(heic|heif)$/i.test(name) || type.includes('heic') || type.includes('heif')) {
+    return true;
+  }
+
+  // Sniff ISO BMFF ftyp header in first 16 bytes (handles misnamed or empty-MIME HEIC files)
+  try {
+    const header = new Uint8Array(await file.slice(0, 16).arrayBuffer());
+    if (header.length >= 12) {
+      const box = String.fromCharCode(header[4], header[5], header[6], header[7]);
+      const brand = String.fromCharCode(header[8], header[9], header[10], header[11]);
+      if (box === 'ftyp' && HEIC_BRANDS.has(brand)) {
+        return true;
+      }
+    }
+  } catch {
+    // Ignore read error and fall back to standard MIME/extension check
+  }
+  return false;
+}
+
+async function handleFile(file) {
   if (!file) return;
-  if (!file.type.startsWith('image/')) {
-    showToast('Please select a valid image file (JPG, PNG, or WebP).');
+
+  const isHeicFile = await detectHeicFile(file);
+  const isStandardImage =
+    (file.type && file.type.startsWith('image/')) ||
+    /\.(jpe?g|png|webp|avif|bmp|gif)$/i.test(file.name || '');
+
+  if (!isHeicFile && !isStandardImage) {
+    showToast('Please select a valid image file (JPG, PNG, HEIC, or WebP).');
     return;
   }
-  const url = URL.createObjectURL(file);
-  loadPortraitImage(url, file.name, true).then(() => {
+
+  let sourceBlob = file;
+  if (isHeicFile) {
+    showToast('Converting HEIC photo locally…');
+    try {
+      const { heicTo, isHeic } = await import('heic-to');
+      if (await isHeic(file)) {
+        sourceBlob = await heicTo({
+          blob: file,
+          type: 'image/jpeg',
+          quality: 0.96,
+        });
+      }
+    } catch (err) {
+      console.error('HEIC conversion failed:', err);
+      showToast('Could not decode this HEIC photo. Please try converting it to JPG or PNG.');
+      return;
+    }
+  }
+
+  const url = URL.createObjectURL(sourceBlob);
+  try {
+    await loadPortraitImage(url, file.name, true);
     const layout = getActiveLayout();
     const paper = getPaperPresetById(state.paperId);
     showToast(`Portrait converted to ${layout.count} photos on ${paper.name} sheet!`);
-  });
+  } catch {
+    // Error toast already shown by loadPortraitImage
+  }
 }
 
 // =========================================================================

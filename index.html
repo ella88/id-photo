@@ -1,0 +1,411 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>PrintSheet — US Visa & Passport 4×6 Photo Converter</title>
+    <meta
+      name="description"
+      content="Upload a portrait and automatically convert it into a 300 DPI printable 4×6 inch photo sheet tiled with the maximum number of US Visa (2×2 in), passport, or ID photos—ready to print at Walgreens or CVS."
+    />
+    <link rel="icon" type="image/svg+xml" href="./favicon.svg" />
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link
+      href="https://fonts.googleapis.com/css2?family=Instrument+Sans:wght@500;600;700&family=Inter:wght@400;500;600&family=JetBrains+Mono:wght@400;500;600&display=swap"
+      rel="stylesheet"
+    />
+  </head>
+  <body>
+    <div id="app">
+      <!-- Top Studio Header -->
+      <header class="topbar">
+        <div class="topbar-inner">
+          <div class="brand">
+            <div class="brand-mark" aria-hidden="true">
+              <svg viewBox="0 0 28 28" fill="none">
+                <rect width="28" height="28" rx="6" fill="currentColor" />
+                <rect x="5" y="6" width="7.5" height="7" rx="1.2" fill="#FFFFFF" />
+                <rect x="15.5" y="6" width="7.5" height="7" rx="1.2" fill="#FFFFFF" fill-opacity="0.86" />
+                <rect x="5" y="15" width="7.5" height="7" rx="1.2" fill="#FFFFFF" fill-opacity="0.86" />
+                <rect x="15.5" y="15" width="7.5" height="7" rx="1.2" fill="#FFFFFF" fill-opacity="0.7" />
+              </svg>
+            </div>
+            <div class="brand-copy">
+              <h1 class="brand-title">PrintSheet</h1>
+              <span class="brand-subtitle">ID &amp; Visa 4×6 Photo Converter</span>
+            </div>
+          </div>
+
+          <div class="topbar-actions">
+            <div class="privacy-tag" title="All image processing runs 100% locally in your browser">
+              <svg class="icon-sm" viewBox="0 0 16 16" fill="none" aria-hidden="true">
+                <path
+                  d="M4.5 7V5.25a3.5 3.5 0 1 1 7 0V7m-7.5 0h8a1 1 0 0 1 1 1v5a1 1 0 0 1-1 1h-8a1 1 0 0 1-1-1V8a1 1 0 0 1 1-1Z"
+                  stroke="currentColor"
+                  stroke-width="1.35"
+                  stroke-linecap="round"
+                  stroke-linejoin="round"
+                />
+              </svg>
+              <span>100% Private · Processed Locally</span>
+            </div>
+
+            <div class="segmented-control unit-toggle" role="group" aria-label="Display Units">
+              <button type="button" id="unit-in-btn" class="seg-btn active" data-unit="in">in</button>
+              <button type="button" id="unit-mm-btn" class="seg-btn" data-unit="mm">mm</button>
+            </div>
+          </div>
+        </div>
+      </header>
+
+      <!-- Main Studio Workspace -->
+      <main class="workspace">
+        <!-- Left Sidebar: Upload, Crop & Print Settings -->
+        <aside class="controls-column" aria-label="Photo and print settings">
+          <!-- Step 1: Portrait Upload & Framing -->
+          <section class="panel" aria-labelledby="portrait-heading">
+            <div class="panel-header">
+              <div class="panel-title-group">
+                <span class="step-num">1</span>
+                <h2 id="portrait-heading" class="panel-title">Portrait Photo</h2>
+              </div>
+              <div id="portrait-header-actions" class="panel-actions hidden">
+                <button type="button" id="auto-frame-btn" class="btn-ghost" title="Automatically detect face and center portrait">
+                  <svg class="icon-xs" viewBox="0 0 16 16" fill="none" aria-hidden="true">
+                    <path d="M2.5 5.5V3.5a1 1 0 0 1 1-1h2m5 0h2a1 1 0 0 1 1 1v2m0 5v2a1 1 0 0 1-1 1h-2m-5 0h-2a1 1 0 0 1-1-1v-2" stroke="currentColor" stroke-width="1.4" stroke-linecap="round"/>
+                    <circle cx="8" cy="6.8" r="1.9" stroke="currentColor" stroke-width="1.3"/>
+                    <path d="M5.2 11.4c.55-1.35 1.55-2 2.8-2s2.25.65 2.8 2" stroke="currentColor" stroke-width="1.3" stroke-linecap="round"/>
+                  </svg>
+                  Auto-Frame
+                </button>
+                <button type="button" id="replace-photo-btn" class="btn-ghost">Replace</button>
+              </div>
+            </div>
+
+            <!-- Hidden file input -->
+            <input
+              type="file"
+              id="file-input"
+              accept="image/jpeg,image/png,image/webp,image/avif,image/bmp"
+              class="sr-only"
+            />
+
+            <!-- Upload Dropzone (Visible before image upload) -->
+            <div id="upload-dropzone" class="dropzone" tabindex="0" role="button" aria-label="Upload portrait photo">
+              <div class="dropzone-icon" aria-hidden="true">
+                <svg viewBox="0 0 24 24" fill="none">
+                  <path d="M12 15V4m0 0-4 4m4-4 4 4" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" />
+                  <path d="M4 15.5v2.25A2.25 2.25 0 0 0 6.25 20h11.5A2.25 2.25 0 0 0 20 17.75V15.5" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" />
+                </svg>
+              </div>
+              <p class="dropzone-title">Drop your portrait photo here</p>
+              <p class="dropzone-sub">or click to browse · JPG, PNG, WebP · Paste with Ctrl+V</p>
+              <div class="dropzone-actions">
+                <button type="button" id="browse-photo-btn" class="btn-primary-sm">Choose Portrait</button>
+                <button type="button" id="sample-photo-btn" class="btn-secondary-sm">Try Sample Portrait</button>
+              </div>
+            </div>
+
+            <!-- Interactive Portrait Cropper (Visible after image upload) -->
+            <div id="cropper-panel" class="cropper-panel hidden">
+              <div class="cropper-stage-wrap">
+                <div id="cropper-frame" class="cropper-frame" title="Drag to reposition, scroll to zoom">
+                  <canvas id="crop-canvas"></canvas>
+                  <svg id="biometric-overlay" class="biometric-overlay" viewBox="0 0 200 200" preserveAspectRatio="none" aria-hidden="true"></svg>
+                </div>
+                <div class="cropper-hint-row">
+                  <span id="auto-frame-status" class="cropper-hint">Drag to position · Scroll to zoom</span>
+                  <button type="button" id="toggle-guide-btn" class="btn-chip active" aria-pressed="true">
+                    Biometric Guide
+                  </button>
+                </div>
+              </div>
+
+              <!-- Zoom & Straighten Sliders -->
+              <div class="slider-grid">
+                <div class="control-row">
+                  <div class="control-label-row">
+                    <label for="zoom-slider">Zoom</label>
+                    <span id="zoom-value" class="mono-val">100%</span>
+                  </div>
+                  <input type="range" id="zoom-slider" min="75" max="280" step="1" value="100" />
+                </div>
+
+                <div class="control-row">
+                  <div class="control-label-row">
+                    <label for="rotate-slider">Straighten</label>
+                    <div class="inline-mini-actions">
+                      <span id="rotate-value" class="mono-val">0°</span>
+                      <button type="button" id="flip-x-btn" class="btn-micro" title="Flip horizontally">Flip</button>
+                    </div>
+                  </div>
+                  <input type="range" id="rotate-slider" min="-15" max="15" step="0.5" value="0" />
+                </div>
+              </div>
+
+              <!-- Collapsible Studio Polish (Brightness, Contrast, White Wall Cleanup) -->
+              <details class="polish-details">
+                <summary class="polish-summary">
+                  <span>Lighting &amp; White Background Polish</span>
+                  <span id="polish-badge" class="polish-badge hidden">Edited</span>
+                </summary>
+                <div class="polish-body">
+                  <div class="control-row">
+                    <div class="control-label-row">
+                      <label for="bg-whiten-slider">Brighten White Background</label>
+                      <span id="bg-whiten-value" class="mono-val">0%</span>
+                    </div>
+                    <input type="range" id="bg-whiten-slider" min="0" max="100" step="2" value="0" />
+                  </div>
+                  <div class="control-row">
+                    <div class="control-label-row">
+                      <label for="brightness-slider">Brightness</label>
+                      <span id="brightness-value" class="mono-val">0</span>
+                    </div>
+                    <input type="range" id="brightness-slider" min="-25" max="25" step="1" value="0" />
+                  </div>
+                  <div class="control-row">
+                    <div class="control-label-row">
+                      <label for="contrast-slider">Contrast</label>
+                      <span id="contrast-value" class="mono-val">0</span>
+                    </div>
+                    <input type="range" id="contrast-slider" min="-20" max="20" step="1" value="0" />
+                  </div>
+                  <div class="polish-footer">
+                    <button type="button" id="reset-adjustments-btn" class="btn-ghost-xs">Reset Adjustments</button>
+                  </div>
+                </div>
+              </details>
+            </div>
+          </section>
+
+          <!-- Step 2: Required ID Photo Size -->
+          <section class="panel" aria-labelledby="size-heading">
+            <div class="panel-header">
+              <div class="panel-title-group">
+                <span class="step-num">2</span>
+                <h2 id="size-heading" class="panel-title">Required Photo Size</h2>
+              </div>
+              <span id="photo-size-pill" class="mono-pill">2 × 2 in</span>
+            </div>
+
+            <!-- Popular Quick-Pick Presets -->
+            <div class="quick-presets" id="quick-presets" role="group" aria-label="Popular ID photo sizes"></div>
+
+            <!-- Full Country / Preset Dropdown -->
+            <div class="field-group">
+              <label for="preset-select" class="field-label">All Document Presets</label>
+              <select id="preset-select" class="select-input"></select>
+            </div>
+
+            <!-- Custom Size Inputs (shown only when Custom Size is selected) -->
+            <div id="custom-size-fields" class="custom-size-row hidden">
+              <div class="field-group">
+                <label for="custom-w-input" class="field-label">Width</label>
+                <input type="number" id="custom-w-input" class="num-input" min="0.5" max="10" step="0.1" value="2" />
+              </div>
+              <span class="custom-x" aria-hidden="true">×</span>
+              <div class="field-group">
+                <label for="custom-h-input" class="field-label">Height</label>
+                <input type="number" id="custom-h-input" class="num-input" min="0.5" max="10" step="0.1" value="2" />
+              </div>
+              <div class="field-group">
+                <label for="custom-unit-select" class="field-label">Unit</label>
+                <select id="custom-unit-select" class="select-input">
+                  <option value="in">in</option>
+                  <option value="mm">mm</option>
+                </select>
+              </div>
+            </div>
+
+            <p id="compliance-note" class="compliance-note"></p>
+          </section>
+
+          <!-- Step 3: Print Paper & Layout Settings -->
+          <section class="panel" aria-labelledby="paper-heading">
+            <div class="panel-header">
+              <div class="panel-title-group">
+                <span class="step-num">3</span>
+                <h2 id="paper-heading" class="panel-title">Print Paper &amp; Sheet Layout</h2>
+              </div>
+              <span id="paper-size-pill" class="mono-pill">4 × 6 in</span>
+            </div>
+
+            <!-- Paper Grid -->
+            <div class="paper-grid" id="paper-grid" role="group" aria-label="Print paper sizes"></div>
+
+            <!-- Cut Guides & Sheet Backdrop -->
+            <div class="option-row">
+              <span class="option-label">Cut Guides</span>
+              <div class="segmented-control" id="cut-guides-control" role="group" aria-label="Cut guides">
+                <button type="button" class="seg-btn active" data-guide="corners">Corners</button>
+                <button type="button" class="seg-btn" data-guide="grid">Grid</button>
+                <button type="button" class="seg-btn" data-guide="none">None</button>
+              </div>
+            </div>
+
+            <div class="option-row">
+              <span class="option-label">Sheet Margin Color</span>
+              <div class="segmented-control" id="sheet-bg-control" role="group" aria-label="Sheet backdrop color">
+                <button type="button" class="seg-btn active" data-bg="gray">Light Gray</button>
+                <button type="button" class="seg-btn" data-bg="white">White</button>
+              </div>
+            </div>
+
+            <!-- Spacing & Resolution (Compact Expandable) -->
+            <details class="polish-details">
+              <summary class="polish-summary">
+                <span>Spacing, Edge Margin &amp; DPI</span>
+                <span id="layout-summary-tag" class="mono-mini">0 mm · 300 DPI</span>
+              </summary>
+              <div class="polish-body">
+                <div class="control-row">
+                  <div class="control-label-row">
+                    <label for="gap-slider">Gap Between Photos</label>
+                    <span id="gap-value" class="mono-val">0 mm</span>
+                  </div>
+                  <input type="range" id="gap-slider" min="0" max="5" step="0.5" value="0" />
+                </div>
+                <div class="control-row">
+                  <div class="control-label-row">
+                    <label for="margin-slider">Outer Edge Margin</label>
+                    <span id="margin-value" class="mono-val">0 mm</span>
+                  </div>
+                  <input type="range" id="margin-slider" min="0" max="8" step="0.5" value="0" />
+                </div>
+                <div class="option-row compact-row">
+                  <span class="option-label">Output Resolution</span>
+                  <div class="segmented-control" id="dpi-control" role="group" aria-label="Print DPI">
+                    <button type="button" class="seg-btn active" data-dpi="300">300 DPI</button>
+                    <button type="button" class="seg-btn" data-dpi="600">600 DPI</button>
+                  </div>
+                </div>
+                <div class="polish-footer">
+                  <button type="button" id="max-fit-btn" class="btn-ghost-xs">Reset to Max Photos</button>
+                </div>
+              </div>
+            </details>
+          </section>
+        </aside>
+
+        <!-- Right Stage: Live 4x6 Print Sheet Preview & Download -->
+        <section class="stage-column" aria-label="Printable sheet preview and export">
+          <!-- Spec Bar -->
+          <div class="spec-bar">
+            <div class="spec-stats">
+              <div class="spec-stat spec-stat-highlight">
+                <span class="spec-label">Photos on Sheet</span>
+                <strong id="stat-count" class="spec-val">6 Photos</strong>
+              </div>
+              <div class="spec-divider" aria-hidden="true"></div>
+              <div class="spec-stat">
+                <span class="spec-label">Each Photo</span>
+                <strong id="stat-photo-dim" class="spec-val mono">2 × 2 in</strong>
+              </div>
+              <div class="spec-divider" aria-hidden="true"></div>
+              <div class="spec-stat">
+                <span class="spec-label">Print Paper</span>
+                <strong id="stat-paper-dim" class="spec-val mono">4 × 6 in</strong>
+              </div>
+              <div class="spec-divider" aria-hidden="true"></div>
+              <div class="spec-stat">
+                <span class="spec-label">Print Output</span>
+                <strong id="stat-pixels" class="spec-val mono">1800 × 1200 px · 300 DPI</strong>
+              </div>
+            </div>
+            <div id="layout-callout" class="layout-callout hidden"></div>
+          </div>
+
+          <!-- Darkroom Light-Table Preview Stage -->
+          <div class="mat-stage">
+            <div class="mat-stage-header">
+              <span id="stage-sheet-label" class="mat-label">4×6 in Print Sheet Preview (3 × 2 Layout)</span>
+              <span id="stage-ready-badge" class="status-pill status-waiting">Waiting for portrait</span>
+            </div>
+
+            <div class="ruler-shell">
+              <div class="ruler-corner" id="ruler-unit-corner">in</div>
+              <div class="ruler-top" id="ruler-top" aria-hidden="true"></div>
+              <div class="ruler-left" id="ruler-left" aria-hidden="true"></div>
+              <div class="sheet-viewport">
+                <div id="sheet-paper-frame" class="sheet-paper-frame">
+                  <canvas id="sheet-preview-canvas"></canvas>
+                  <div id="sheet-empty-cta" class="sheet-empty-cta">
+                    <span>Click or drop a portrait to generate your 4×6 print sheet</span>
+                  </div>
+                </div>
+              </div>
+            </div>
+          </div>
+
+          <!-- Primary Download & Print Bar -->
+          <div class="export-bar">
+            <div class="export-primary-group">
+              <button type="button" id="download-jpg-btn" class="btn-download-primary" disabled>
+                <svg class="icon-md" viewBox="0 0 20 20" fill="none" aria-hidden="true">
+                  <path d="M10 3.5v9m0 0-3.5-3.5m3.5 3.5 3.5-3.5M3.5 14.5v1a1.5 1.5 0 0 0 1.5 1.5h10a1.5 1.5 0 0 0 1.5-1.5v-1" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" />
+                </svg>
+                <span id="download-jpg-label">Download 4×6" Sheet (JPG · 300 DPI)</span>
+              </button>
+              <span id="export-subnote" class="export-subnote">
+                Upload a portrait or click “Try Sample Portrait” to download your print-ready file.
+              </span>
+            </div>
+
+            <div class="export-secondary-group">
+              <button type="button" id="download-png-btn" class="btn-export-secondary" disabled title="Download lossless PNG sheet with 300 DPI metadata">
+                PNG Sheet
+              </button>
+              <button type="button" id="download-single-btn" class="btn-export-secondary" disabled title="Download single digital photo for online DS-160 / visa portals">
+                <span id="download-single-label">Single Digital (600×600)</span>
+              </button>
+              <button type="button" id="print-sheet-btn" class="btn-export-secondary" disabled title="Print directly from your browser">
+                Print
+              </button>
+            </div>
+          </div>
+
+          <!-- Walgreens / Retail Store 4x6 Print Guide -->
+          <section class="print-guide" aria-labelledby="walgreens-guide-heading">
+            <div class="print-guide-header">
+              <h3 id="walgreens-guide-heading">How to Print at Walgreens, CVS, or Walmart</h3>
+              <span class="savings-tag">~$0.40 per 4×6 sheet vs $16.99 store passport fee</span>
+            </div>
+            <ol class="guide-steps">
+              <li>
+                <span class="guide-step-num">1</span>
+                <div>
+                  <strong>Order a standard 4×6" photo print</strong>
+                  <p>Upload your downloaded JPG on Walgreens.com, the Walgreens app, or at an in-store kiosk under regular <strong>4×6 Prints</strong>.</p>
+                </div>
+              </li>
+              <li>
+                <span class="guide-step-num">2</span>
+                <div>
+                  <strong>Select “Full Image / No Crop”</strong>
+                  <p>Make sure auto-zoom is off so each photo prints at its exact physical size (<span id="guide-photo-size">2 × 2 in</span>). Matte or Glossy photo paper both work.</p>
+                </div>
+              </li>
+              <li>
+                <span class="guide-step-num">3</span>
+                <div>
+                  <strong>Trim along the cut marks</strong>
+                  <p>Use sharp scissors or a paper trimmer along the subtle corner guides. Check that head size fits inside the compliance zone.</p>
+                </div>
+              </li>
+            </ol>
+          </section>
+        </section>
+      </main>
+
+      <!-- Hidden Print-Only Sheet Target -->
+      <div id="print-target" class="print-target" aria-hidden="true"></div>
+
+      <!-- Toast Notification -->
+      <div id="toast" class="toast" role="status" aria-live="polite"></div>
+    </div>
+
+    <script type="module" src="/src/main.js"></script>
+  </body>
+</html>
